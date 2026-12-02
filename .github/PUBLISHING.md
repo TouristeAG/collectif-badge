@@ -131,12 +131,13 @@ npm run build
 
 ---
 
-## Smoke test checklist (1.5)
+## Smoke test checklist
 
-- [ ] Firebase: scan/paste join QR, Google Sign-In, roster loads
-- [ ] Reload button (bottom right) refreshes the roster
-- [ ] Join code stays hidden after a QR scan
-- [ ] Setup card can be collapsed
-- [ ] Badge photo X / Y / Z sliders all move the photo
-- [ ] Sheets backend still loads people
-- [ ] Optional update banner appears on a 0.0.5 install
+- [ ] First launch: scan or paste the organisation code, sign in with Google, people load
+- [ ] Organisation code stays hidden after a QR scan
+- [ ] Sync pill (top right) reloads people; profile photos appear in the list
+- [ ] Light, dark and automatic themes; animated background can be switched off
+- [ ] Rail collapses and expands; window still usable at its minimum width
+- [ ] Badge editor: photo X / Y / Z sliders all move the photo
+- [ ] Exports open correctly: PNG, PDF and Badgy (.bs)
+- [ ] Optional update banner appears on an older install

@@ -10,8 +10,6 @@ const path = require("path");
 const REQUIRED_ELECTRON_MODULES = [
   "main.cjs",
   "preload.cjs",
-  "sheets.cjs",
-  "canva.cjs",
   "chromium-flags.cjs",
   "firebase-auth.cjs",
   "firebase-join.cjs",

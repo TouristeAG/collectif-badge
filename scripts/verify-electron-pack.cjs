@@ -10,8 +10,6 @@ const path = require("path");
 const REQUIRED = [
   "electron/main.cjs",
   "electron/preload.cjs",
-  "electron/sheets.cjs",
-  "electron/canva.cjs",
   "electron/chromium-flags.cjs",
   "electron/firebase-auth.cjs",
   "electron/firebase-join.cjs",

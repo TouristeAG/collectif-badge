@@ -4,15 +4,16 @@ export type PersonCategory =
   | "volunteer_guest"
   | "temporary_guest";
 
-export type PeopleBackend = "sheets" | "firebase";
-
+/** One volunteer or guest, as read from the NoctuList organisation. */
 export interface PersonRecord {
   id: string;
+  /** NoctuList identifier (NanoID): encoded in the QR code on the back of the badge. */
   eventManagerId?: string;
   source: string;
   rowNumber: number;
   category: PersonCategory;
   displayName: string;
+  /** Last name, or its abbreviation, as stored in NoctuList. */
   abbreviation?: string;
   email?: string;
   phone?: string;
@@ -25,26 +26,15 @@ export interface PersonRecord {
   artistName?: string;
   artistContactPhone?: string;
   notes?: string;
-  /** Firebase Storage download URL (may require auth); clear sentinel is "-". */
+  /** Storage download URL of the NoctuList profile photo; the cleared sentinel is "-". */
   profilePhotoUrl?: string;
-  /** Firebase Storage object path under the org. */
+  /** Storage object path of the profile photo under the organisation. */
   profilePhotoPath?: string;
-  /** Non-empty cells from the sheet row, keyed by column letter (A, B, …) within the range we read. */
-  sheetColumns?: Record<string, string>;
 }
 
-export interface FirebaseJoinConfig {
-  orgId: string;
-  projectId: string;
-  applicationId: string;
-  apiKey: string;
-  webClientId?: string;
-  webClientSecret?: string;
-  bootstrapCode?: string;
-  storageBucket?: string;
-}
-
-export interface FirebaseStatus {
+/** Connection state reported by the desktop process. */
+export interface NoctuListStatus {
+  /** An organisation join code is stored. */
   configured: boolean;
   signedIn: boolean;
   email: string;
@@ -52,18 +42,6 @@ export interface FirebaseStatus {
   projectId: string;
   hasJoinSecrets: boolean;
   memberReady: boolean;
-}
-
-export interface SheetNames {
-  guestList: string;
-  volunteerGuestList: string;
-  volunteers: string;
-  tempGuestList: string;
-}
-
-export interface SheetsLoadPayload {
-  spreadsheetId: string;
-  sheetNames: SheetNames;
 }
 
 export interface PeopleResponse {
@@ -75,4 +53,16 @@ export interface PeopleResponse {
     volunteerGuests: number;
     temporaryGuests: number;
   };
+}
+
+export interface UpdateStatus {
+  checkedAt: number | null;
+  currentVersion: string;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  mandatory: boolean;
+  minRequiredVersion: string | null;
+  releaseUrl: string;
+  notes: string;
+  error: string;
 }

@@ -1,6 +1,7 @@
 #!/bin/zsh
-# Ad-hoc signs the installed Collectif Badge app and adds it to the macOS
-# Application Firewall so that "Partage réseau local" can accept LAN connections.
+# Ad-hoc signs the installed Collectif Badge app, clears the quarantine flag and
+# registers it with Gatekeeper and the macOS Application Firewall, so that the
+# unsigned build opens from Finder and can reach NoctuList.
 #
 # Usage:
 #   sudo zsh "/Applications/Collectif Badge.app/Contents/Resources/scripts/sign-and-allow.sh"

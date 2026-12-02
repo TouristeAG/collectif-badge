@@ -24,7 +24,6 @@ import collectifnocturneLogo from "../assets/logo/collectifnocturne.png";
 import legrooveLogo from "../assets/logo/legroove-logo.png";
 import logoTerreau from "../../LOGO/LOGO LIEUX/logo_terreau.png";
 import { BADGY_EMPTY_SQLITE_B64 } from "../assets/badgy-empty-sqlite";
-import { CANVA_IMAGE_FIELDS, CANVA_TEXT_FIELDS } from "../canvaAutofillFields";
 import type { PersonRecord } from "../types";
 import type { VCardSettings } from "../badgeIllustratorVcardTypes";
 import {
@@ -86,7 +85,7 @@ interface ToggleSwitchProps {
   variant?: "default" | "settingsRow";
 }
 
-type ExportFormat = "png" | "jpg" | "svg" | "pdf" | "bs" | "canva";
+type ExportFormat = "png" | "jpg" | "svg" | "pdf" | "bs";
 
 const PERSON_TYPE_META: Array<{
   value: BadgePersonType;
@@ -117,7 +116,7 @@ function defaultPersonTypeForCategory(person: PersonRecord): BadgePersonType {
   }
 }
 
-const CANVA_REF_SIZES: Record<string, number> = {
+const ROLE_REF_SIZES: Record<string, number> = {
   BENEVOLE: 23.9,
   "SALARIE·E·X": 18.2,
   "INVITE·E·X": 20.2,
@@ -125,22 +124,22 @@ const CANVA_REF_SIZES: Record<string, number> = {
   EXTERNE: 23.9,
   AUTRE: 24.5,
 };
-const CANVA_BASE_SCALE = 0.126;
-const CANVA_REF = 20.8;
+const ROLE_BASE_SCALE = 0.126;
+const ROLE_REF = 20.8;
 
 /** Pixel font size for vertical role label; derived synchronously from container height (no useEffect lag). */
 function computeRoleTextFontSizePx(h: number, roleLabel: string, roleSizeAdjust: number): number {
   if (h <= 0) return 60;
-  const canvaSize = CANVA_REF_SIZES[roleLabel];
+  const refSize = ROLE_REF_SIZES[roleLabel];
   let basePx: number;
-  if (canvaSize != null) {
-    basePx = h * CANVA_BASE_SCALE * (canvaSize / CANVA_REF);
+  if (refSize != null) {
+    basePx = h * ROLE_BASE_SCALE * (refSize / ROLE_REF);
   } else {
     // Custom label: use AUTRE's canonical size as baseline so the font scales
     // proportionally with the container (same as the built-in labels). The
     // previous formula capped at 55 px absolute, which looked correct in the
     // small preview but produced a tiny result in the full-size export surface.
-    basePx = h * CANVA_BASE_SCALE * (CANVA_REF_SIZES["AUTRE"] / CANVA_REF);
+    basePx = h * ROLE_BASE_SCALE * (ROLE_REF_SIZES["AUTRE"] / ROLE_REF);
   }
   return basePx * (roleSizeAdjust / 100);
 }
@@ -148,33 +147,6 @@ const EXPORT_CARD_WIDTH = 1712;
 const EXPORT_CARD_HEIGHT = Math.round((EXPORT_CARD_WIDTH * 54) / 85.6);
 const DESIGN_X_TO_CQW = 100 / EXPORT_CARD_WIDTH;
 const DESIGN_Y_TO_CQH = 100 / EXPORT_CARD_HEIGHT;
-
-interface SaveBinaryFileOptions {
-  defaultFileName: string;
-  filters: Array<{ name: string; extensions: string[] }>;
-  /** Prefer over base64 for large files — avoids huge strings across the Electron IPC boundary. */
-  dataBytes?: Uint8Array;
-  dataBase64?: string;
-  openAfterSave?: boolean;
-}
-
-interface ElectronExportAPI {
-  saveBinaryFile?: (payload: SaveBinaryFileOptions) => Promise<string | null>;
-  canvaGetStatus?: () => Promise<{
-    hasCredentials: boolean;
-    connected: boolean;
-    hasBrandTemplate: boolean;
-    brandTemplateId: string | null;
-  }>;
-  canvaSendBadgeAutofill?: (payload: {
-    brandTemplateId?: string;
-    title: string;
-    texts: Record<string, string>;
-    imagesBase64: Record<string, string>;
-  }) => Promise<{ editUrl: string }>;
-  /** Fallback: flattened 2-page PDF import (no brand template). */
-  canvaSendPdf?: (payload: { pdfBase64: string; title: string }) => Promise<{ editUrl: string }>;
-}
 
 function sanitizeFileName(value: string | undefined | null): string {
   const safe = (value ?? "")
@@ -197,38 +169,6 @@ function allocUniqueExportStem(base: string, used: Set<string>): string {
 
 function stripDataUrlPrefix(dataUrl: string): string {
   return dataUrl.replace(/^data:.*?;base64,/, "");
-}
-
-async function captureCanvaFieldPng(
-  root: HTMLElement | null,
-  field: string,
-  backgroundColor?: string
-): Promise<string | null> {
-  if (!root) return null;
-  const el = root.querySelector(`[data-canva-field="${field}"]`) as HTMLElement | null;
-  if (!el) return null;
-  const dataUrl = await toPng(el, {
-    pixelRatio: 2,
-    cacheBust: true,
-    ...(backgroundColor ? { backgroundColor } : {}),
-  });
-  return stripDataUrlPrefix(dataUrl);
-}
-
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error(i18n.t("errors.blobToBase64")));
-    reader.onload = () => {
-      const result = reader.result;
-      if (typeof result !== "string") {
-        reject(new Error(i18n.t("errors.blobUnexpected")));
-        return;
-      }
-      resolve(stripDataUrlPrefix(result));
-    };
-    reader.readAsDataURL(blob);
-  });
 }
 
 function triggerBrowserDownload(blob: Blob, fileName: string) {
@@ -779,10 +719,7 @@ function buildBsEncodingXml(): string {
 
 function buildEventManagerQrPayload(person: PersonRecord): string {
   // Plain NanoID (NoctuList / Lightspeed) — not JSON, not a device join QR.
-  // For temporary guests on Sheets, the ID may also appear in column G.
-  const directId = person.eventManagerId?.trim();
-  if (directId) return directId;
-  return person.sheetColumns?.G?.trim() ?? "";
+  return person.eventManagerId?.trim() ?? "";
 }
 
 function defaultCategoryLabel(person: PersonRecord): string {
@@ -803,8 +740,8 @@ function defaultCategoryLabel(person: PersonRecord): string {
 function buildDefaultVCardSettings(person: PersonRecord): VCardSettings {
   const split = splitName(person.displayName);
   const firstName = split.firstName;
-  const lastNameFromSheets = person.abbreviation?.trim() || split.lastName;
-  const fullNameFromSheets = [firstName, lastNameFromSheets].filter(Boolean).join(" ").trim();
+  const defaultLastName = person.abbreviation?.trim() || split.lastName;
+  const defaultFullName = [firstName, defaultLastName].filter(Boolean).join(" ").trim();
   const noteParts = [
     person.venue ? `${i18n.t("vcardDefaults.venue")}: ${person.venue}` : "",
     typeof person.invitations === "number"
@@ -816,8 +753,8 @@ function buildDefaultVCardSettings(person: PersonRecord): VCardSettings {
 
   return {
     firstName: { enabled: true, value: firstName },
-    lastName: { enabled: true, value: lastNameFromSheets },
-    fullName: { enabled: true, value: fullNameFromSheets || person.displayName },
+    lastName: { enabled: true, value: defaultLastName },
+    fullName: { enabled: true, value: defaultFullName || person.displayName },
     organization: { enabled: true, value: "Collectif Nocturne" },
     role: { enabled: true, value: defaultCategoryLabel(person) },
     email: { enabled: Boolean(person.email), value: person.email ?? "" },
@@ -1116,7 +1053,6 @@ function SetAsDefaultButton({ onClick, label }: { onClick: () => void; label?: s
 
 export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllustratorProps) {
   const { t } = useTranslation();
-  const canUseCanvaExport = Boolean(window.electronAPI?.canvaGetStatus && window.electronAPI?.canvaSendPdf);
 
   const categoryRole = useCallback(
     (person: PersonRecord) => {
@@ -1449,6 +1385,18 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
       }
     };
   }, []);
+
+  // The first person is active from the start, so no tab switch ever loads their NoctuList photo:
+  // fetch it once when the editor opens.
+  const initialPhotoRequestedRef = useRef(false);
+  useEffect(() => {
+    if (initialPhotoRequestedRef.current) return;
+    initialPhotoRequestedRef.current = true;
+    const first = people[0];
+    if (first && personHasFirebasePhoto(first)) {
+      void loadFirebasePhotoForPerson(first, ++photoLoadGenRef.current);
+    }
+  }, [people, loadFirebasePhotoForPerson]);
 
   useEffect(() => {
     if (people.some((p) => p.id === activePersonId)) return;
@@ -2194,7 +2142,7 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
       filters: Array<{ name: string; extensions: string[] }>,
       openAfterSave = false
     ) => {
-      const electronApi = window.electronAPI as ElectronExportAPI | undefined;
+      const electronApi = window.electronAPI;
       if (electronApi?.saveBinaryFile) {
         const dataBytes = new Uint8Array(await blob.arrayBuffer());
         await electronApi.saveBinaryFile({
@@ -2229,7 +2177,7 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
         backgroundColor: safeCardBackgroundColor,
         // In a regular browser, html-to-image's font-family introspection can throw
         // "can't access property 'trim'" on certain CSSFontFaceRule values.
-        // Fonts are already loaded via @fontsource at startup, so the canvas uses
+        // Fonts are already loaded via @fontsource at startup, so the rasteriser uses
         // them from the browser cache without needing them re-embedded.
         skipFonts: !window.electronAPI,
       };
@@ -2314,11 +2262,9 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
       try {
         setIsExporting(true);
         setExportNotice(
-          format === "canva"
-            ? t("export.preparingCanva")
-            : batch
-              ? t("export.exportingBatch", { format: format.toUpperCase(), count: people.length })
-              : t("export.exportingFor", { format: format.toUpperCase() })
+          batch
+            ? t("export.exportingBatch", { format: format.toUpperCase(), count: people.length })
+            : t("export.exportingFor", { format: format.toUpperCase() })
         );
         setIsExportMenuOpen(false);
         flushCurrentPersonSnapshot();
@@ -2375,147 +2321,6 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
           const blob = pdf.output("blob");
           await saveBlob(blob, `${exportBaseName}.pdf`, [{ name: t("export.filterPdf"), extensions: ["pdf"] }]);
           setExportNotice(t("export.pdfSingle"));
-          return;
-        }
-
-        if (format === "canva") {
-          const electronApi = window.electronAPI as ElectronExportAPI | undefined;
-          if (!electronApi?.canvaGetStatus || !electronApi?.canvaSendPdf) {
-            setExportNotice(t("export.canvaNeedsDesktop"));
-            return;
-          }
-          const status = await electronApi.canvaGetStatus();
-          if (!status.hasCredentials) {
-            setExportNotice(t("export.canvaConfigureSettings"));
-            return;
-          }
-          if (!status.connected) {
-            setExportNotice(t("export.canvaConnectAccount"));
-            return;
-          }
-
-          const runAutofillForActiveSnapshot = async (personId: string, title: string) => {
-            await waitRenderSettled();
-            flushCurrentPersonSnapshot();
-            const snap = personSnapshotsRef.current.get(personId);
-            const vc = snap?.vCardSettings ?? vCardSettings;
-            const fn = snap?.backFirstName ?? backFirstName;
-            const ln = snap?.backLastName ?? backLastName;
-
-            const texts: Record<string, string> = {
-              [CANVA_TEXT_FIELDS.FIRST_NAME]: fn,
-              [CANVA_TEXT_FIELDS.LAST_NAME]: ln,
-              [CANVA_TEXT_FIELDS.ROLE]: roleLabel,
-            };
-            if (vc.organization.enabled && vc.organization.value.trim()) {
-              texts[CANVA_TEXT_FIELDS.ORG] = vc.organization.value.trim();
-            }
-
-            const imagesBase64: Record<string, string> = {};
-            const frontRoot = exportFrontRef.current;
-            const backRoot = exportBackRef.current;
-
-            const logoB64 = await captureCanvaFieldPng(frontRoot, CANVA_IMAGE_FIELDS.LOGO);
-            if (logoB64) imagesBase64[CANVA_IMAGE_FIELDS.LOGO] = logoB64;
-
-            const qrVcardB64 = await captureCanvaFieldPng(
-              frontRoot,
-              CANVA_IMAGE_FIELDS.QR_VCARD,
-              safeCardBackgroundColor
-            );
-            if (qrVcardB64) imagesBase64[CANVA_IMAGE_FIELDS.QR_VCARD] = qrVcardB64;
-
-            const nfcB64 = await captureCanvaFieldPng(frontRoot, CANVA_IMAGE_FIELDS.NFC, safeCardBackgroundColor);
-            if (nfcB64) imagesBase64[CANVA_IMAGE_FIELDS.NFC] = nfcB64;
-
-            const qrEventB64 = await captureCanvaFieldPng(backRoot, CANVA_IMAGE_FIELDS.QR_EVENT, safeCardBackgroundColor);
-            if (qrEventB64) imagesBase64[CANVA_IMAGE_FIELDS.QR_EVENT] = qrEventB64;
-
-            const photoB64 = await captureCanvaFieldPng(backRoot, CANVA_IMAGE_FIELDS.PHOTO);
-            if (photoB64) imagesBase64[CANVA_IMAGE_FIELDS.PHOTO] = photoB64;
-
-            await electronApi.canvaSendBadgeAutofill!({
-              title: title.slice(0, 200),
-              texts,
-              imagesBase64,
-              ...(status.brandTemplateId ? { brandTemplateId: status.brandTemplateId } : {}),
-            });
-          };
-
-          if (status.hasBrandTemplate) {
-            if (!electronApi.canvaSendBadgeAutofill) {
-              setExportNotice(t("export.canvaAutofillUnavailable"));
-              return;
-            }
-            if (batch) {
-              setExportNotice(t("export.canvaSendingBatchAutofill", { count: people.length }));
-              for (let i = 0; i < people.length; i++) {
-                const p = people[i];
-                await activatePersonForBatch(p);
-                await waitForQrAfterPersonChange();
-                flushCurrentPersonSnapshot();
-                const snap = personSnapshotsRef.current.get(p.id)!;
-                const title = sanitizeFileName(
-                  [snap.backFirstName, snap.backLastName].filter(Boolean).join(" ").trim() || p.displayName
-                );
-                setExportNotice(t("export.canvaAutofillProgress", { current: i + 1, total: people.length }));
-                await runAutofillForActiveSnapshot(p.id, title);
-              }
-              setExportNotice(t("export.canvaOpenedBatchAutofill", { count: people.length }));
-              return;
-            }
-
-            setExportNotice(t("export.canvaPreparingLayers"));
-            await runAutofillForActiveSnapshot(activePerson.id, exportBaseName);
-            setExportNotice(t("export.canvaOpenedLayers"));
-            return;
-          }
-
-          if (batch) {
-            setExportNotice(t("export.canvaSendingBatchPdf", { count: people.length }));
-            for (let i = 0; i < people.length; i++) {
-              const p = people[i];
-              await activatePersonForBatch(p);
-              await waitForQrAfterPersonChange();
-              flushCurrentPersonSnapshot();
-              const snap = personSnapshotsRef.current.get(p.id)!;
-              const title = sanitizeFileName(
-                [snap.backFirstName, snap.backLastName].filter(Boolean).join(" ").trim() || p.displayName
-              );
-              const { front, back } = await captureBothSides("png");
-              const pdf = new jsPDF({
-                orientation: "landscape",
-                unit: "mm",
-                format: [85.6, 54],
-                compress: true,
-              });
-              pdf.addImage(front, "PNG", 0, 0, 85.6, 54, undefined, "FAST");
-              pdf.addPage([85.6, 54], "landscape");
-              pdf.addImage(back, "PNG", 0, 0, 85.6, 54, undefined, "FAST");
-              const blob = pdf.output("blob");
-              const pdfBase64 = await blobToBase64(blob);
-              setExportNotice(t("export.canvaPdfProgress", { current: i + 1, total: people.length }));
-              await electronApi.canvaSendPdf({ pdfBase64, title: title.slice(0, 50) });
-            }
-            setExportNotice(t("export.canvaOpenedBatchPdf", { count: people.length }));
-            return;
-          }
-
-          setExportNotice(t("export.canvaSendingPdf"));
-          const { front, back } = await captureBothSides("png");
-          const pdf = new jsPDF({
-            orientation: "landscape",
-            unit: "mm",
-            format: [85.6, 54],
-            compress: true,
-          });
-          pdf.addImage(front, "PNG", 0, 0, 85.6, 54, undefined, "FAST");
-          pdf.addPage([85.6, 54], "landscape");
-          pdf.addImage(back, "PNG", 0, 0, 85.6, 54, undefined, "FAST");
-          const blob = pdf.output("blob");
-          const pdfBase64 = await blobToBase64(blob);
-          await electronApi.canvaSendPdf({ pdfBase64, title: exportBaseName.slice(0, 50) });
-          setExportNotice(t("export.canvaOpenedPdfFallback"));
           return;
         }
 
@@ -2702,10 +2507,7 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
       }
     },
     [
-      activePerson.id,
       activePersonId,
-      backFirstName,
-      backLastName,
       captureBothSides,
       exportBaseName,
       flushCurrentPersonSnapshot,
@@ -2713,10 +2515,7 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
       ensurePersonPhotoReady,
       loadPersonDataIntoState,
       people,
-      roleLabel,
-      safeCardBackgroundColor,
       saveBlob,
-      vCardSettings,
       waitForQrAfterPersonChange,
       waitRenderSettled,
       t,
@@ -2739,7 +2538,6 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
           src={coverImageSrc}
           alt="Badge cover template"
           className={`badge-cover${badgeLightMode ? " badge-cover--light" : ""}`}
-          data-canva-field={CANVA_IMAGE_FIELDS.LOGO}
           style={{ transform: logoTransform }}
           onError={onCoverImageError}
         />
@@ -2748,7 +2546,6 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
             src={qrDataUrl}
             alt="Contact vCard QR code"
             className="badge-qr"
-            data-canva-field={CANVA_IMAGE_FIELDS.QR_VCARD}
             style={{
               position: "absolute",
               top: `${qrTopPct}%`,
@@ -2765,7 +2562,6 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
         {showNfcMark && (
           <div
             className="badge-nfc"
-            data-canva-field={CANVA_IMAGE_FIELDS.NFC}
             style={{
               position: "absolute",
               bottom: `${nfcBottomPct}%`,
@@ -2818,7 +2614,6 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
               src={backQrDataUrl}
               alt="QR code"
               className="back-qr-code"
-              data-canva-field={CANVA_IMAGE_FIELDS.QR_EVENT}
               draggable={false}
             />
           )}
@@ -2863,7 +2658,6 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
                 src={profilePhotoUrl}
                 alt="Profile"
                 className="back-photo-img"
-                data-canva-field={CANVA_IMAGE_FIELDS.PHOTO}
                 draggable={false}
                 style={{
                   transform: photoTransform,
@@ -2931,7 +2725,6 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
               src={backQrDataUrl}
               alt="QR code"
               className="back-qr-code"
-              data-canva-field={CANVA_IMAGE_FIELDS.QR_EVENT}
               draggable={false}
             />
           )}
@@ -2976,7 +2769,6 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
                 src={profilePhotoUrl}
                 alt="Profile"
                 className="back-photo-img"
-                data-canva-field={CANVA_IMAGE_FIELDS.PHOTO}
                 draggable={false}
                 style={{
                   transform: photoTransform,
@@ -3042,11 +2834,6 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
           <button type="button" onClick={() => handleExport("pdf")} disabled={isExporting}>
             {t("illustrator.exportPdf")}
           </button>
-          {canUseCanvaExport && (
-            <button type="button" onClick={() => handleExport("canva")} disabled={isExporting}>
-              {t("illustrator.exportCanva")}
-            </button>
-          )}
           <button type="button" onClick={() => handleExport("bs")} disabled={isExporting}>
             {t("illustrator.exportBs")}
           </button>

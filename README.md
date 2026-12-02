@@ -1,154 +1,86 @@
-# Collectif Badge Manager (Desktop)
+# Collectif Badgé
 
-Cross-platform desktop app (macOS + Windows) companion to **NoctuList**:
-- Sync volunteers / guests from **Firebase** (recommended) or **Google Sheets**
-- Design double-sided badges (cover + back with NanoID QR)
-- Use NoctuList **profile photos** by default (Firebase), with optional local upload override
-- Export PNG / PDF / Canva / Badgy Studio
+Desktop app (macOS and Windows) that makes the badges of a **NoctuList** organisation.
 
-## Stack
+- Reads volunteers and guests, with their profile photos, from NoctuList.
+- Designs double-sided badges: cover on the front; name, role, photo, venue logos and QR code on the back.
+- Exports PNG, JPG, SVG, PDF and Badgy Studio (`.bs`) files, one person or a whole batch.
 
-- Electron (desktop shell)
-- React + TypeScript (UI)
-- Google Sheets API (read-only, via service account) — legacy backend
-- Firebase Auth + Firestore + Storage (join QR + Google Sign-In) — NoctuList 2.x backend
+The interface follows NoctuList PC Edition: Sunset Mist palette (light, dark, automatic), Nunito, side rail, animated topographic background.
 
-## Quick Start
+## Using the app
 
-1. Install dependencies:
+1. **Join the organisation.** In NoctuList, open Settings › Sync and show the "Invite other devices" QR code. In Collectif Badgé, scan it with the camera or paste the configuration code (`noctulist-fb:…`).
+2. **Sign in with Google**, using an account the organisation allows. Sign-in opens in the browser.
+3. **Pick people.** People load on launch; the pill in the top bar shows the sync state and reloads on click. Search, filter by category, tick several people for a batch.
+4. **Make badges.** "Make badge" (or a double-click) opens the editor. The NoctuList profile photo is used by default; a local photo can replace it for one badge.
+
+The QR code on the back of a badge encodes the person's NoctuList ID — the same one NoctuList scans at the door. Never print an organisation join QR on a badge.
+
+Settings hold three pages: **Connection** (organisation, account, sign out), **Appearance** (theme, animated background, language) and **About** (version, updates).
+
+## Development
+
+Requires Node.js 22 or later.
 
 ```bash
 npm install
-```
-
-2. Start the desktop app in dev mode:
-
-```bash
 npm run dev
 ```
 
-3. Choose a people source:
+`npm run dev` starts Vite and Electron together. Other scripts:
 
-### Firebase (NoctuList)
+| Script | What it does |
+| --- | --- |
+| `npm run dev:web` | Vite only, on port 5173 |
+| `npm run start` | Electron against the dev server, or `dist/` if it is not running |
+| `npm run build:web` | Type-check and build the renderer into `dist/` |
+| `npm run build` | Renderer build, then installers in `release/` |
+| `npm run lint` | ESLint |
 
-1. In NoctuList Admin, show the organization **join QR** (`noctulist-fb:1:…`).
-2. In Collectif Badgé, pick **Firebase**, paste or scan that code, then **Sign in with Google**.
-3. After Google Sign-In, click **Reload** (bottom right) to refresh the roster from Firebase.
-4. Open **Badge illustrator** — profile photos load from Storage when available; you can still upload a local override.
+### Previewing without Electron
 
-Authorized redirect URIs on the institution Web OAuth client should include:
-`http://localhost:8889/Callback`, `8888`, `8765`, `9090`, and `8890`.
+NoctuList is only reachable from the desktop process. To work on the interface in a plain browser, run `npm run dev:web` and open `http://localhost:5173/?mock`: a simulated desktop API serves sample people. Other scenarios: `?mock=welcome`, `?mock=signin`, `?mock=error`, `?mock=update`, `?mock=mandatory` (see `src/dev/mockElectronApi.ts`). The mock is never part of a production build.
 
-### Google Sheets (legacy)
+## Project layout
 
-1. Enter your Spreadsheet ID
-2. Import your service account JSON key
-3. Confirm/adjust sheet tab names
-4. Click **Refresh from Sheets**
-5. Select a person, then open **Badge illustrator**
+```
+electron/            Desktop process: window, updater, NoctuList sign-in and reading
+  main.cjs             window, IPC, update check
+  preload.cjs          bridge exposed to the renderer as window.electronAPI
+  firebase-*.cjs       organisation code, Google sign-in, people and photos
+src/
+  App.tsx              routing between welcome, shell pages and the badge editor
+  pages/               WelcomePage, PeoplePage, SettingsPage
+  components/          shell, shared controls, BadgeIllustrator (the editor)
+  hooks/               NoctuList connection, profile photos, updates, preferences
+  lib/                 people filtering, relative time, error text
+  styles/              tokens.css (design tokens), app.css, illustrator.css
+  locales/             fr.json, en.json
+  assets/              fonts (Nunito, OFL), venue logos, badge cover
+scripts/             build, packaging and signing helpers
+```
 
-Badge back QR encodes the plain **NanoID** (same as NoctuList door scanning / Lightspeed). Do not print device join QRs on badges.
+### Design tokens
 
-## Badge cover & venue logos (bundled)
+`src/styles/tokens.css` mirrors NoctuList's Sunset Mist theme. Colours are CSS variables (`--primary`, `--secondary-container`, `--surface`, `--line`, …) that flip under `:root[data-theme="dark"]`; style new UI with them rather than with literal colours. The badge itself keeps its own fonts (Archivo Black, Archivo Narrow) and colours, chosen in the editor.
 
-Cover and back-side venue masks are **imported from source** (not `public/`) so they ship in the app bundle:
+### Badge cover and venue logos
 
-- `src/assets/logo/collectifnocturne.png` — front cover + Collectif mask
+Bundled from source so they ship in the app:
+
+- `src/assets/logo/collectifnocturne.png` — front cover and Collectif mask
 - `src/assets/logo/legroove-logo.png` — Le Groove mask
 - `src/assets/logo/logo_terreau.png` — Le Terreau mask
 
-Replace those files and rebuild; overlay positioning stays the same for:
+Replace a file and rebuild; positions stay the same.
 
-- QR vCard (top-right)
-- NFC mark (bottom-right)
+## Sign-in setup (organisation admins)
 
-## Expected Google Sheets Tabs
+The Web OAuth client of the organisation's Google project must allow these redirect URIs:
+`http://localhost:8889/Callback`, and the same on ports `8888`, `8765`, `9090` and `8890`.
 
-Default tab names are based on your Android `EventManagerApp`:
-
-- `Volunteers` (`A2:K`)
-- `Guest List` (`A2:I`)
-- `Volunteer Guest List` (`A2:H`)
-- `Temp Guest List` (`A2:F`)
-
-You can override names directly in the app UI.
-
-## Send to Canva (Connect API + Autofill)
-
-The app fills a **Canva brand template** using the [Autofill](https://www.canva.dev/docs/connect/autofill-guide/) API so **text and images are native, editable elements** in Canva (not a single flattened PDF/JPG). You design the layout once in Canva (fonts, positions, frames); this app sends strings and PNGs for each **data field** name.
-
-**With a brand template ID:** the app uses **Autofill** so text and images are editable in Canva (see `docs/CANVA_BRAND_TEMPLATE.md`; typically **Canva Enterprise** or approved dev access).
-
-**Without a brand template ID:** the app falls back to **importing a 2‑page PDF** (same as the PDF export — flattened front + back). Canva treats it as an imported design, not separate data fields.
-
-### One-time setup
-
-**Open Canva settings in the app:** click the **gear icon** in the main header, to the **left** of the blue **Refresh from Sheets** button. The modal walks through the same steps below.
-
-1. **Developer Portal:** create a **Connect API** integration in the [Canva Developer Portal](https://www.canva.com/developers/integrations/connect-api).
-2. **Redirect URL:** in the integration’s authentication settings, add this **exact** URL (OAuth will not work otherwise):
-
-   `http://127.0.0.1:32887/canva/oauth/callback`
-
-   The app listens on **127.0.0.1:32887** only while you click “Connect to Canva”. Keep that port free.
-3. **Scopes:** enable **`design:content:write`**, **`design:meta:read`**, **`brandtemplate:meta:read`**, **`brandtemplate:content:read`**, **`asset:read`**, **`asset:write`**. Save the integration. After changing scopes, **Disconnect** then **Connect to Canva** again.
-4. **Credentials:** copy **Client ID** and **Client secret** from the portal, then in the app use **Save credentials & template ID** (or set `CANVA_CLIENT_ID` and `CANVA_CLIENT_SECRET` when launching Electron).
-5. **Brand template ID:** publish your template and paste its ID (see `docs/CANVA_BRAND_TEMPLATE.md`), or set `CANVA_BRAND_TEMPLATE_ID`.
-6. **Sign in:** **Connect to Canva** — approve in the browser; you should see “Connected” in the app status.
-7. **Export:** **Badge illustrator → Export badge → Send to Canva (editable layers)** — the browser opens the new design.
-
-**MFA:** If you don’t see MFA options in your Canva account settings, try **resetting your password** in Canva’s account settings — MFA controls often appear afterward so you can enable two-factor authentication.
-
-Tokens are stored under the app user data folder; the client secret never ships to the renderer.
-
-## Build
-
-Create web build:
-
-```bash
-npm run build:web
-```
-
-## Future web integration (ready path)
-
-The UI now supports two data modes:
-
-- **Desktop (Electron):** import Service Account JSON into app storage, then refresh from Sheets.
-- **Web app (HTTP API):** set a **Web API URL** in the UI. The browser calls your backend instead of Electron APIs.
-
-Recommended backend contract for web mode:
-
-- `GET /sheets/status` → `{ configured: boolean, clientEmail?: string }`
-- `POST /sheets/loadPeople` with `{ spreadsheetId, sheetNames }` → same shape as `PeopleResponse` in `src/types.ts`
-
-Security note: for web mode, keep Google credentials on the backend only (never in browser localStorage).
-
-### Run web mode locally
-
-1. Export credentials as JSON string (backend only):
-
-```bash
-export GOOGLE_SERVICE_ACCOUNT_JSON='{"type":"service_account",...}'
-```
-
-2. (Optional) Restrict allowed spreadsheet IDs:
-
-```bash
-export SHEETS_SPREADSHEET_ALLOWLIST="1AbCd...,1XyZ..."
-```
-
-3. Start frontend + web API:
-
-```bash
-npm run dev:webapp
-```
-
-4. In the web UI:
-   - Set **Web API URL** to `http://127.0.0.1:8787`
-   - Enter spreadsheet ID
-   - Click **Refresh from Sheets**
-
-Create desktop installers:
+## Build and release
 
 ```bash
 npm run build
@@ -157,17 +89,10 @@ npm run build
 - macOS: `CollectifBadge-<version>-arm64.dmg` and `-x64.dmg`
 - Windows: `CollectifBadge-<version>-x64.exe`
 
-## Release (all platforms)
+To publish: bump `version.json`, commit it to `main` with the synced `package.json`, and push a version tag. GitHub Actions builds macOS and Windows and publishes the GitHub Release. Details in [`.github/PUBLISHING.md`](.github/PUBLISHING.md).
 
-Same idea as NoctuList: bump `version.json`, commit to `main`, push a version tag. GitHub Actions builds macOS + Windows and publishes the GitHub Release.
-
-See [`.github/PUBLISHING.md`](.github/PUBLISHING.md).
+macOS builds are ad-hoc signed, not notarised. If the app does not open after installation, run the bundled helper once:
 
 ```bash
-npm run sync:version
-git add version.json package.json package-lock.json
-git commit -m "chore: bump to 1.5.0"
-git push origin main
-git tag 1.5.0
-git push origin 1.5.0
+sudo zsh "/Applications/Collectif Badge.app/Contents/Resources/scripts/sign-and-allow.sh"
 ```
