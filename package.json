@@ -1,7 +1,7 @@
 {
   "name": "collectif-badge-",
   "private": true,
-  "version": "1.5.0",
+  "version": "2.0.0",
   "engines": {
     "node": ">=22.0.0"
   },
@@ -9,9 +9,6 @@
   "main": "electron/main.cjs",
   "scripts": {
     "dev:web": "vite --port 5173",
-    "dev:web:api": "node server/web-api.cjs",
-    "dev:webapp": "concurrently -k \"npm:dev:web\" \"npm:dev:web:api\"",
-    "serve:webapp": "npm run build:web && node server/web-api.cjs",
     "dev": "concurrently -k \"npm:dev:web\" \"wait-on tcp:5173 && env -u ELECTRON_RUN_AS_NODE electron .\"",
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
     "build:web": "npm run sync:version && tsc -b && vite build",
@@ -24,7 +21,6 @@
   "dependencies": {
     "@fontsource/archivo-black": "^5.2.8",
     "@fontsource/archivo-narrow": "^5.2.8",
-    "googleapis": "^171.4.0",
     "html-to-image": "^1.11.13",
     "i18next": "^25.10.4",
     "jspdf": "^4.2.1",
