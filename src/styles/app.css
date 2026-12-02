@@ -1544,3 +1544,195 @@
     animation: none;
   }
 }
+
+/* ── Printing ─────────────────────────────────────────────────────────────── */
+
+.print-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--on);
+}
+
+.print-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.print-row + .print-row {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.print-row-label {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+
+.print-row-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.print-select {
+  max-width: 200px;
+}
+
+.print-hint,
+.print-raw {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.print-raw {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  user-select: text;
+}
+
+.print-status {
+  margin: 4px 0 0;
+  color: var(--on);
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.print-status--error {
+  color: var(--error);
+}
+
+.print-progress {
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--container-high);
+  overflow: hidden;
+  appearance: none;
+}
+
+.print-progress::-webkit-progress-bar {
+  background: var(--container-high);
+}
+
+.print-progress::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  transition: width 0.25s ease;
+}
+
+.print-flip {
+  width: 100%;
+  max-width: 300px;
+  margin: 4px auto 0;
+  color: var(--primary);
+}
+
+.print-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.print-slider input[type="range"] {
+  width: 150px;
+  accent-color: var(--primary);
+}
+
+.print-slider output {
+  min-width: 3.2em;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .print-slider input[type="range"] {
+    width: 96px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .print-progress::-webkit-progress-value {
+    transition: none;
+  }
+}
+
+.print-details {
+  margin-top: -4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--container);
+}
+
+.print-details-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.print-details-list dt {
+  color: var(--muted);
+}
+
+.print-details-list dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.print-warning {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  background: var(--warning-container);
+  color: var(--on-warning-container);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+
+/* Rows with a wide control (segmented choice plus a button) keep their text readable. */
+.settings-row-text {
+  min-width: min(220px, 45%);
+}
+
+.settings-row-trailing {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.print-steps {
+  margin: 0;
+  padding-left: 1.3em;
+  color: var(--on);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.print-steps li + li {
+  margin-top: 4px;
+}

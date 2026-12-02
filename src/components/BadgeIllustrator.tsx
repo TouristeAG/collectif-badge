@@ -24,6 +24,7 @@ import collectifnocturneLogo from "../assets/logo/collectifnocturne.png";
 import legrooveLogo from "../assets/logo/legroove-logo.png";
 import logoTerreau from "../../LOGO/LOGO LIEUX/logo_terreau.png";
 import { BADGY_EMPTY_SQLITE_B64 } from "../assets/badgy-empty-sqlite";
+import { PrintDialog } from "./PrintDialog";
 import type { PersonRecord } from "../types";
 import type { VCardSettings } from "../badgeIllustratorVcardTypes";
 import {
@@ -1239,8 +1240,14 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
   );
 
   const applyPhotoUrl = useCallback((url: string, origin: "none" | "firebase" | "local" | "cleared") => {
-    if (photoUrlRef.current && photoUrlRef.current !== url && photoUrlRef.current.startsWith("blob:")) {
-      URL.revokeObjectURL(photoUrlRef.current);
+    const previous = photoUrlRef.current;
+    if (previous && previous !== url && previous.startsWith("blob:")) {
+      // Each person's snapshot keeps their photo URL so that coming back to them is instant.
+      // Revoking it here broke that person's photo — and any batch export or print that
+      // returned to them. A URL is only released once no snapshot refers to it; snapshots
+      // release theirs when the person leaves the selection or the editor closes.
+      const stillUsed = [...personSnapshotsRef.current.values()].some((snap) => snap.profilePhotoUrl === previous);
+      if (!stillUsed) URL.revokeObjectURL(previous);
     }
     photoUrlRef.current = url.startsWith("blob:") ? url : "";
     setProfilePhotoUrl(url);
@@ -2522,6 +2529,72 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
     ]
   );
 
+  // ── Direct printing ──────────────────────────────────────────────────────────
+  // The print dialog asks for one person at a time; this renders both sides exactly as
+  // the PDF export does, switching the editor to that person when several are loaded.
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const printInitialPersonRef = useRef<string | null>(null);
+  const printCards = useMemo(() => people.map((p) => ({ id: p.id })), [people]);
+
+  const openPrintDialog = useCallback(() => {
+    setIsExportMenuOpen(false);
+    printInitialPersonRef.current = activePersonId;
+    setIsPrintOpen(true);
+  }, [activePersonId]);
+
+  const capturePersonForPrint = useCallback(
+    async (personId: string) => {
+      const person = people.find((x) => x.id === personId);
+      if (!person) throw new Error(i18n.t("errors.exportSurfaceUnavailable"));
+      setIsExporting(true);
+      flushCurrentPersonSnapshot();
+      if (people.length > 1) {
+        flushSync(() => {
+          setActivePersonId(person.id);
+          loadPersonDataIntoState(person);
+        });
+        await ensurePersonPhotoReady(person);
+        await waitRenderSettled();
+        await waitForQrAfterPersonChange();
+        flushCurrentPersonSnapshot();
+      } else {
+        await flushFrontQrForExport();
+      }
+      const { front, back } = await captureBothSides("png");
+      const toBytes = (dataUrl: string) => {
+        const binary = atob(stripDataUrlPrefix(dataUrl));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      };
+      return { front: toBytes(front), back: toBytes(back) };
+    },
+    [
+      captureBothSides,
+      ensurePersonPhotoReady,
+      flushCurrentPersonSnapshot,
+      flushFrontQrForExport,
+      loadPersonDataIntoState,
+      people,
+      waitForQrAfterPersonChange,
+      waitRenderSettled,
+    ]
+  );
+
+  /** Puts the editor back on the person it showed before printing started. */
+  const onPrintCaptureEnd = useCallback(() => {
+    const initialId = printInitialPersonRef.current;
+    const back = people.length > 1 ? people.find((x) => x.id === initialId) : undefined;
+    if (back) {
+      flushCurrentPersonSnapshot();
+      flushSync(() => {
+        setActivePersonId(back.id);
+        loadPersonDataIntoState(back);
+      });
+    }
+    setIsExporting(false);
+  }, [flushCurrentPersonSnapshot, loadPersonDataIntoState, people]);
+
   const onCoverImageError = useCallback(() => {
     setCoverImageSrc(coverTemplateImage);
   }, []);
@@ -2837,6 +2910,11 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
           <button type="button" onClick={() => handleExport("bs")} disabled={isExporting}>
             {t("illustrator.exportBs")}
           </button>
+          {window.electronAPI?.printerList ? (
+            <button type="button" onClick={openPrintDialog} disabled={isExporting}>
+              {t("print.menuItem")}
+            </button>
+          ) : null}
         </div>
       )}
       <button
@@ -2958,6 +3036,17 @@ export function BadgeIllustrator({ people, exportPortalHost = null }: BadgeIllus
   return (
     <>
       {exportPortalHost ? createPortal(exportMenuEl, exportPortalHost) : null}
+      {isPrintOpen
+        ? createPortal(
+            <PrintDialog
+              cards={printCards}
+              captureCard={capturePersonForPrint}
+              onCaptureEnd={onPrintCaptureEnd}
+              onClose={() => setIsPrintOpen(false)}
+            />,
+            document.body
+          )
+        : null}
       <div className="badge-illustrator">
       <header className="illustrator-toolbar">
         <div className="illustrator-toolbar-row illustrator-toolbar-row--primary">

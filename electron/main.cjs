@@ -1,6 +1,6 @@
 const path = require("path");
 const electron = require("electron");
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = electron;
+const { app, BrowserWindow, dialog, ipcMain, nativeImage, nativeTheme, shell } = electron;
 require(path.join(__dirname, "chromium-flags.cjs")).mainProcessApply(app);
 const fs = require("fs/promises");
 const os = require("os");
@@ -9,7 +9,12 @@ const http = require("http");
 const https = require("https");
 
 /** When launched from Finder, main-process errors are invisible — log for diagnosis. */
-const MAIN_CRASH_LOG = path.join(os.homedir(), "Library", "Logs", "CollectifBadge-main.log");
+const MAIN_CRASH_LOG =
+  process.platform === "darwin"
+    ? path.join(os.homedir(), "Library", "Logs", "CollectifBadge-main.log")
+    : process.platform === "win32"
+      ? path.join(process.env.LOCALAPPDATA || os.tmpdir(), "CollectifBadge-main.log")
+      : path.join(os.tmpdir(), "CollectifBadge-main.log");
 function logMainCrash(label, err) {
   const body = err && err.stack ? err.stack : String(err);
   const line = `${new Date().toISOString()} [${label}]\n${body}\n\n`;
@@ -91,6 +96,20 @@ let updateStatusCache = {
 /** @type {Electron.BrowserWindow | null} */
 let mainWindow = null;
 
+/** Printing bridge (electron/printing/ipc.cjs); null when it could not be loaded. */
+let printing = null;
+
+/** Main-process dialogs follow the system language: French, otherwise English. */
+function tr(fr, en) {
+  let locale = "fr";
+  try {
+    locale = app.getLocale() || "fr";
+  } catch {
+    /* before ready */
+  }
+  return locale.toLowerCase().startsWith("fr") ? fr : en;
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -118,6 +137,38 @@ function createWindow() {
     if (mainWindow === win) mainWindow = null;
   });
 
+  // Closing the window quits the app. If cards are printing, ask first, then stop cleanly
+  // after the card in progress so no card is left half printed.
+  let closeConfirmed = false;
+  win.on("close", (event) => {
+    if (closeConfirmed || !printing || !printing.isPrinting()) return;
+    event.preventDefault();
+    // Asynchronous on purpose: a blocking dialog could stall the card being sent to the printer.
+    void dialog
+      .showMessageBox(win, {
+      type: "warning",
+      buttons: [
+        tr("Continuer l'impression", "Keep printing"),
+        tr("Quitter après la carte en cours", "Quit after the current card")
+      ],
+      defaultId: 0,
+      cancelId: 0,
+      message: tr("Une impression est en cours.", "Cards are being printed."),
+      detail: tr(
+        "Si vous quittez, l'impression s'arrêtera une fois la carte en cours terminée.",
+        "If you quit, printing stops once the current card is finished."
+      )
+      })
+      .then(({ response }) => {
+        if (response !== 1) return undefined;
+        return printing.cancelAndWait().then(() => {
+          closeConfirmed = true;
+          if (!win.isDestroyed()) win.close();
+        });
+      })
+      .catch((err) => logMainCrash("close-during-print", err));
+  });
+
   win.webContents.on("did-fail-load", (_event, code, desc, url, isMainFrame) => {
     if (!isMainFrame) return;
     logMainCrash(
@@ -131,6 +182,35 @@ function createWindow() {
       "render-process-gone",
       new Error(`reason=${details.reason} exitCode=${details.exitCode}`)
     );
+    if (details.reason === "clean-exit" || win.isDestroyed()) return;
+    // Closing the last window now quits the app, so a crashed page must not look like the
+    // app silently vanishing: say what happened and offer to reopen.
+    void dialog
+      .showMessageBox(win, {
+      type: "error",
+      buttons: [tr("Rouvrir", "Reopen"), tr("Quitter", "Quit")],
+      defaultId: 0,
+      cancelId: 1,
+      message: tr("Collectif Badgé a rencontré un problème.", "Collectif Badgé ran into a problem."),
+      detail: tr(
+        "La fenêtre a cessé de répondre. Vous pouvez la rouvrir.",
+        "The window stopped working. You can reopen it."
+      )
+      })
+      .then(async ({ response }) => {
+        // The page that was driving the print is gone: let the card in progress finish, then
+        // stop, so no card is cut off and no job is left behind for the new window.
+        if (printing && printing.isPrinting()) await printing.cancelAndWait();
+        if (response === 0) {
+          try {
+            createWindow();
+          } catch (err) {
+            logMainCrash("createWindow(reopen)", err);
+          }
+        }
+        if (!win.isDestroyed()) win.destroy();
+      })
+      .catch((err) => logMainCrash("render-process-gone-dialog", err));
   });
 
   if (isDev) {
@@ -374,6 +454,22 @@ handleIpc("firebase:fetchProfilePhoto", async (_, payload) =>
   requireFirebase(firebasePeople, "people").fetchProfilePhoto(payload ?? {})
 );
 
+try {
+  printing = requireElectronModule(path.join("printing", "ipc.cjs")).registerPrintingIpc({
+    ipcMain,
+    app,
+    dialog,
+    shell,
+    nativeImage,
+    getWindow: () => mainWindow
+  });
+} catch (err) {
+  // Never abort startup: without the printing code the app still exports badges.
+  logMainCrash("requirePrinting", err);
+  const reason = err instanceof Error ? err.message : String(err);
+  handleIpc("printer:list", async () => ({ printers: [], usbAvailable: false, usbError: reason }));
+}
+
 app.whenReady().then(() => {
   try {
     createWindow();
@@ -402,9 +498,8 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => {
-  // Default Electron macOS behaviour: stay alive so Dock / Cmd+N can reopen a window.
-  // Quitting here made a renderer crash look like an “instant quit” from Finder.
-  if (process.platform !== "darwin") {
-    app.quit();
-  }
+  // Closing the window quits, on macOS too: nothing of the app keeps running in the background.
+  // A renderer crash no longer looks like an instant quit, because "render-process-gone"
+  // above explains it and offers to reopen before the window goes away.
+  app.quit();
 });

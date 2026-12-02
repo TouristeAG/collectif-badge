@@ -1,4 +1,13 @@
-import type { NoctuListStatus, PeopleResponse, UpdateStatus } from "./types";
+import type {
+  NoctuListStatus,
+  PeopleResponse,
+  PrinterDetails,
+  PrinterListResult,
+  PrintJobRequest,
+  PrintJobSnapshot,
+  PrintSide,
+  UpdateStatus
+} from "./types";
 
 /** Bridge exposed by `electron/preload.cjs`. Absent when the page runs in a plain browser. */
 interface ElectronAPI {
@@ -24,6 +33,26 @@ interface ElectronAPI {
     dataBase64?: string;
     openAfterSave?: boolean;
   }) => Promise<string | null>;
+  /** Printing. Absent in builds older than direct printing. */
+  printerList?: (opts: { includeVirtual: boolean }) => Promise<PrinterListResult>;
+  /** Who the printer is and what state it reports. Null while cards are printing. */
+  printerInfo?: (printerId: string) => Promise<PrinterDetails | null>;
+  printerCreateJob?: (payload: PrintJobRequest) => Promise<{ jobId: string }>;
+  /** `pngBytes`: one card side as PNG, card-shaped; the desktop process resizes it. */
+  printerAddFace?: (payload: { jobId: string; cardId: string; side: PrintSide; pngBytes: Uint8Array }) => Promise<void>;
+  printerStart?: (jobId: string) => Promise<PrintJobSnapshot>;
+  printerContinue?: (jobId: string) => Promise<PrintJobSnapshot>;
+  /**
+   * `acceptRibbon`: print although the printer reports a ribbon other than YMCKO.
+   * `ignoreStatus`: print although the printer's status says it is not ready.
+   */
+  printerResume?: (jobId: string, opts?: { acceptRibbon?: boolean; ignoreStatus?: boolean }) => Promise<PrintJobSnapshot>;
+  printerCancel?: (jobId: string) => Promise<PrintJobSnapshot>;
+  printerDiscard?: (jobId: string) => Promise<PrintJobSnapshot | null>;
+  /** Returns the function that unsubscribes. */
+  printerOnJobChange?: (callback: (snapshot: PrintJobSnapshot) => void) => () => void;
+  printerSaveDiagnostics?: () => Promise<string | null>;
+  printerOpenVirtualOutput?: (jobId: string) => Promise<void>;
 }
 
 declare global {

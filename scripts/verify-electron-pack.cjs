@@ -13,8 +13,38 @@ const REQUIRED = [
   "electron/chromium-flags.cjs",
   "electron/firebase-auth.cjs",
   "electron/firebase-join.cjs",
-  "electron/firebase-people.cjs"
+  "electron/firebase-people.cjs",
+  "electron/printing/ipc.cjs",
+  "electron/printing/protocol.cjs",
+  "electron/printing/encoder.cjs",
+  "electron/printing/simulator.cjs",
+  "electron/printing/job.cjs",
+  "electron/printing/status.cjs",
+  "electron/printing/diagnostics.cjs",
+  "electron/printing/transport/index.cjs",
+  "electron/printing/transport/simulator.cjs",
+  "electron/printing/transport/usb-mac.cjs",
+  "electron/printing/transport/usb-win.cjs"
 ];
+
+/**
+ * Native USB binaries a packaged app needs for direct printing, by the folder name
+ * electron-builder gives the build ("mac", "mac-arm64", "win-unpacked", ...).
+ * They live outside the asar, in app.asar.unpacked.
+ */
+function nativeBinariesFor(asarPath) {
+  const build = path.basename(path.dirname(path.dirname(path.dirname(path.dirname(asarPath)))));
+  const inWin = /(^|[\\/])win[^\\/]*[\\/]resources[\\/]app\.asar$/i.test(asarPath);
+  if (inWin) {
+    const arch = /arm64/i.test(asarPath) ? "arm64" : /ia32/i.test(asarPath) ? "ia32" : "x64";
+    return [`node_modules/@node-usb/usb-win32-${arch}-msvc`, `node_modules/@koromix/koffi-win32-${arch}`];
+  }
+  if (/^mac/.test(build)) {
+    const arch = /arm64/.test(build) ? "arm64" : "x64";
+    return [`node_modules/@node-usb/usb-darwin-${arch}`, `node_modules/@koromix/koffi-darwin-${arch}`];
+  }
+  return [];
+}
 
 function asarHas(asarPath, rel) {
   const Asar = require("@electron/asar");
@@ -89,6 +119,29 @@ function verifyAsar() {
     if (missing.length) {
       failed = true;
       console.error(`Missing from asar and electron-modules:\n  - ${missing.join("\n  - ")}`);
+    }
+    if (Asar.listPackage(asarPath).some((f) => /\.test\.cjs$/.test(f))) {
+      failed = true;
+      console.error(`Test files were packaged into ${asarPath}.`);
+    }
+    const unpacked = `${asarPath}.unpacked`;
+    const missingNative = nativeBinariesFor(asarPath).filter((rel) => {
+      const dir = path.join(unpacked, rel);
+      const hasBinary = (d) =>
+        fs.existsSync(d) &&
+        fs.readdirSync(d, { withFileTypes: true }).some((e) =>
+          e.isDirectory() ? hasBinary(path.join(d, e.name)) : e.name.endsWith(".node")
+        );
+      return !hasBinary(dir);
+    });
+    if (missingNative.length) {
+      failed = true;
+      console.error(
+        `Native USB binaries missing from ${path.relative(process.cwd(), unpacked)} (direct printing would be unavailable):\n  - ` +
+          missingNative.join("\n  - ")
+      );
+    } else if (nativeBinariesFor(asarPath).length) {
+      console.log(`  native USB binaries OK: ${nativeBinariesFor(asarPath).join(", ")}`);
     }
   }
   if (failed) {

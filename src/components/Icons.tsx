@@ -224,3 +224,13 @@ export function DownloadIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function PrinterIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 9V3h12v6" />
+      <rect x="3" y="9" width="18" height="9" rx="2" />
+      <path d="M6 14h12v7H6z" />
+    </Icon>
+  );
+}

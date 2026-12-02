@@ -20,6 +20,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Unit tests (printing)
+        run: npm test
       - name: Require Electron modules in this git ref
         run: node scripts/verify-electron-pack.cjs sources
       - name: Build macOS DMG
@@ -43,6 +45,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Unit tests (printing)
+        run: npm test
       - name: Require Electron modules in this git ref
         run: node scripts/verify-electron-pack.cjs sources
       - name: Build Windows EXE
