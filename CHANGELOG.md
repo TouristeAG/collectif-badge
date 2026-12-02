@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+
+Numbered cloakroom cards and a clearer view of batch printing. Optional update.
+
+- New Cloakroom page (Vestiaire) for numbered cloakroom cards: number list with ranges (`1, 2-5, 7`), colour presets that colour their own numbers automatically (on by default, with a per-colour summary of the cards), choice of typeface for the number, venue logo upload with transparency, drag-and-drop layout with a reset to the original model, show or hide the number and the logo on each face, front only or front + back (same design, its own design, or plain colour). Same exports (PNG, JPG, SVG, PDF, Badgy Studio) and Badgy200 printing as badges, single card or batch.
+- Printing several badges now shows where the run stands: the stages (preparing, fronts, flip, backs, done), how many badges are out with the share done and the printing time left, and one small card per badge that fills half when its front is printed and fully when it is finished. The card being printed is highlighted, an interrupted one turns red, and long runs show the cards as dots.
+
 ## 2.1.0
 
 Direct printing on the Evolis Badgy200, without any Evolis software. Mandatory update.

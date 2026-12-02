@@ -1,10 +1,10 @@
 {
-  "version": "2.1.0",
-  "mandatory": true,
-  "minRequiredVersion": "0.0.5",
-  "releaseUrl": "https://github.com/TouristeAG/collectif-badge/releases/tag/2.1.0",
-  "notes": "Impression directe sur la Badgy200, sans aucun logiciel Evolis. Mise à jour obligatoire.",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/collectif-badge/releases/download/2.1.0/CollectifBadge-2.1.0-arm64.dmg",
-  "desktopDownloadUrlDmgX64": "https://github.com/TouristeAG/collectif-badge/releases/download/2.1.0/CollectifBadge-2.1.0-x64.dmg",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/collectif-badge/releases/download/2.1.0/CollectifBadge-2.1.0-x64.exe"
+  "version": "2.2.0",
+  "mandatory": false,
+  "minRequiredVersion": "2.1.0",
+  "releaseUrl": "https://github.com/TouristeAG/collectif-badge/releases/tag/2.2.0",
+  "notes": "Cartes vestiaire numérotées et suivi plus clair de l’impression en série. Mise à jour facultative.",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/collectif-badge/releases/download/2.2.0/CollectifBadge-2.2.0-arm64.dmg",
+  "desktopDownloadUrlDmgX64": "https://github.com/TouristeAG/collectif-badge/releases/download/2.2.0/CollectifBadge-2.2.0-x64.dmg",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/collectif-badge/releases/download/2.2.0/CollectifBadge-2.2.0-x64.exe"
 }
