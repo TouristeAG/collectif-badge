@@ -1,10 +1,10 @@
 {
-  "version": "2.0.0",
-  "mandatory": false,
+  "version": "2.1.0",
+  "mandatory": true,
   "minRequiredVersion": "0.0.5",
-  "releaseUrl": "https://github.com/TouristeAG/collectif-badge/releases/tag/2.0.0",
-  "notes": "Nouvelle interface NoctuList, connexion simplifiée, listes et réglages refaits. Mise à jour facultative.",
-  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/collectif-badge/releases/download/2.0.0/CollectifBadge-2.0.0-arm64.dmg",
-  "desktopDownloadUrlDmgX64": "https://github.com/TouristeAG/collectif-badge/releases/download/2.0.0/CollectifBadge-2.0.0-x64.dmg",
-  "desktopDownloadUrlExe": "https://github.com/TouristeAG/collectif-badge/releases/download/2.0.0/CollectifBadge-2.0.0-x64.exe"
+  "releaseUrl": "https://github.com/TouristeAG/collectif-badge/releases/tag/2.1.0",
+  "notes": "Impression directe sur la Badgy200, sans aucun logiciel Evolis. Mise à jour obligatoire.",
+  "desktopDownloadUrlDmgArm64": "https://github.com/TouristeAG/collectif-badge/releases/download/2.1.0/CollectifBadge-2.1.0-arm64.dmg",
+  "desktopDownloadUrlDmgX64": "https://github.com/TouristeAG/collectif-badge/releases/download/2.1.0/CollectifBadge-2.1.0-x64.dmg",
+  "desktopDownloadUrlExe": "https://github.com/TouristeAG/collectif-badge/releases/download/2.1.0/CollectifBadge-2.1.0-x64.exe"
 }
