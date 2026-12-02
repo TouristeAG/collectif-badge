@@ -48,7 +48,11 @@ function nativeBinariesFor(asarPath) {
 
 function asarHas(asarPath, rel) {
   const Asar = require("@electron/asar");
-  const variants = [rel, rel.replace(/^\//, ""), `/${rel.replace(/^\//, "")}`];
+  // @electron/asar splits lookups on path.sep: on Windows a "/"-separated nested path
+  // ("electron/printing/ipc.cjs") is never found, so also try the native separator.
+  const bare = rel.replace(/^\//, "");
+  const native = bare.split("/").join(path.sep);
+  const variants = [...new Set([rel, bare, `/${bare}`, native, `${path.sep}${native}`])];
   for (const candidate of variants) {
     try {
       Asar.statFile(asarPath, candidate);
@@ -105,7 +109,7 @@ function verifyAsar() {
   }
   let failed = false;
   for (const asarPath of asars) {
-    const listed = Asar.listPackage(asarPath).filter((f) => /electron\/.*\.cjs$/.test(f));
+    const listed = Asar.listPackage(asarPath).filter((f) => /electron[\\/].*\.cjs$/.test(f));
     console.log(`${path.relative(process.cwd(), asarPath)} electron/*.cjs:\n  ${listed.join("\n  ") || "(none)"}`);
     const extraDir = path.join(path.dirname(asarPath), "electron-modules");
     if (!asarHas(asarPath, "electron/main.cjs")) {
