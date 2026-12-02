@@ -7,6 +7,7 @@ import { MandatoryUpdateDialog, UpdateBanner } from "./components/UpdateNotice";
 import { useNoctuList } from "./hooks/useNoctuList";
 import { usePersistentFlag } from "./hooks/usePersistentFlag";
 import { useUpdateStatus } from "./hooks/useUpdateStatus";
+import { CloakroomPage } from "./pages/CloakroomPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { SettingsPage, type SettingsSection } from "./pages/SettingsPage";
 import { WelcomePage } from "./pages/WelcomePage";
@@ -108,6 +109,10 @@ function App() {
             onCreateBadges={openBadges}
             searchFocusTick={searchFocusTick}
           />
+        </div>
+        {/* Kept mounted too, so a batch export or print carries on while visiting another page. */}
+        <div className="page-slot" hidden={page !== "cloakroom"}>
+          <CloakroomPage />
         </div>
         {page === "settings" ? (
           <div className="page-slot">

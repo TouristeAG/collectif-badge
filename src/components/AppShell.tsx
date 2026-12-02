@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { NoctuListStatus } from "../types";
-import { ChevronLeftIcon, ChevronRightIcon, SettingsIcon, UsersIcon } from "./Icons";
+import { ChevronLeftIcon, ChevronRightIcon, HangerIcon, SettingsIcon, UsersIcon } from "./Icons";
 import { TopoBackground } from "./TopoBackground";
 
-export type Page = "people" | "settings";
+export type Page = "people" | "cloakroom" | "settings";
 
 type Props = {
   page: Page;
@@ -42,6 +42,7 @@ export function AppShell({
   const { t } = useTranslation();
   const items: Array<{ id: Page; label: string; icon: ReactNode }> = [
     { id: "people", label: t("nav.people"), icon: <UsersIcon size={22} /> },
+    { id: "cloakroom", label: t("nav.cloakroom"), icon: <HangerIcon size={22} /> },
     { id: "settings", label: t("nav.settings"), icon: <SettingsIcon size={22} /> }
   ];
   const organisation = status?.orgId || t("connection.organisation");

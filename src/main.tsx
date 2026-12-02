@@ -8,6 +8,7 @@ import "./i18n/config";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/illustrator.css";
+import "./styles/cloakroom.css";
 import { applyTheme } from "./theme";
 import App from "./App.tsx";
 

@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n/config";
 import { usePrinterDetails } from "../hooks/usePrinterDetails";
 import { usePrinterList } from "../hooks/usePrinterList";
+import { useSideTimer } from "../hooks/useSideTimer";
 import { toEncodeOptions, toLayout, usePrintSettings } from "../lib/printSettings";
 import type { PrinterStateCode, PrintJobSnapshot, PrintSides } from "../types";
 import { Dialog } from "./Dialog";
+import { PrintBatchTracker } from "./PrintBatchTracker";
 import { Segmented, StatusPill } from "./SettingsKit";
 
 type Props = {
@@ -52,13 +54,22 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
 
   const jobIdRef = useRef<string | null>(null);
   const abandonedRef = useRef(false);
+  const { sideMs, observe } = useSideTimer();
+
+  const showSnapshot = useCallback(
+    (next: PrintJobSnapshot) => {
+      observe(next);
+      setSnapshot(next);
+    },
+    [observe]
+  );
 
   useEffect(() => {
     if (!api?.printerOnJobChange) return;
     return api.printerOnJobChange((next) => {
-      if (next.id === jobIdRef.current) setSnapshot(next);
+      if (next.id === jobIdRef.current) showSnapshot(next);
     });
-  }, [api]);
+  }, [api, showSnapshot]);
 
   // Leaving the dialog must never leave a job behind in the desktop process.
   useEffect(() => {
@@ -131,7 +142,7 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
       endCapture();
       if (abandonedRef.current) return;
       setPhase("job");
-      setSnapshot(await api.printerStart(jobId));
+      showSnapshot(await api.printerStart(jobId));
     } catch (error) {
       endCapture();
       const jobId = jobIdRef.current;
@@ -148,7 +159,7 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
     if (!keepStop) setStopRequested(false);
     try {
       const next = await action(jobId);
-      if (next) setSnapshot(next);
+      if (next) showSnapshot(next);
     } catch (error) {
       setLocalError(messageOf(error));
     }
@@ -175,6 +186,20 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
 
   let body: React.ReactNode;
   let actions: React.ReactNode;
+
+  /** A single card has no run to follow: the plain status says it all. */
+  const tracker = (showGrid = true) =>
+    cards.length > 1 || sides === "both" ? (
+      <PrintBatchTracker
+        cards={cards}
+        sides={sides}
+        flipMode={settings.flipMode}
+        snapshot={snapshot}
+        prepared={prepared}
+        sideMs={sideMs}
+        showGrid={showGrid && cards.length > 1}
+      />
+    ) : null;
 
   const closeButton = (label: string, primary = false) => (
     <button type="button" className={primary ? "primary" : undefined} onClick={onClose}>
@@ -322,8 +347,8 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
   } else if (phase === "preparing") {
     body = (
       <>
+        {tracker() ?? <progress className="print-progress" max={cards.length} value={prepared} />}
         <p className="print-status">{t("print.dialog.preparing", { done: prepared, total: cards.length })}</p>
-        <progress className="print-progress" max={cards.length} value={prepared} />
       </>
     );
     actions = null;
@@ -331,6 +356,7 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
     const one = settings.flipMode === "perCard" || progress.backsLeft === 1;
     body = (
       <>
+        {tracker(false)}
         <p className="print-status">{one ? t("print.dialog.flipOne") : t("print.dialog.flipStack")}</p>
         <FlipDiagram printed={t("print.flip.printedSide")} blank={t("print.flip.blankSide")} />
         <ol className="print-steps">
@@ -357,6 +383,7 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
     const remaining = progress.total - progress.done;
     body = (
       <>
+        {tracker()}
         {state === "error" ? (
           <>
             <p className="print-status print-status--error" role="alert">
@@ -420,6 +447,7 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
   } else if (state === "done") {
     body = (
       <>
+        {tracker()}
         <p className="print-status">{t("print.dialog.done", { count: progress.total })}</p>
         {snapshot?.virtualOutput ? <p className="print-hint">{t("print.dialog.virtualDone")}</p> : null}
       </>
@@ -446,6 +474,9 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
     const finishing = fraction >= 0.8;
     body = (
       <>
+        {tracker() ?? (
+          <progress className="print-progress" max={Math.max(1, progress.total)} value={progress.done + fraction} />
+        )}
         <p className="print-status">
           {progress.rank > 0
             ? t("print.dialog.printing", {
@@ -455,7 +486,6 @@ export function PrintDialog({ cards, captureCard, onCaptureEnd, onClose, lockedS
               })
             : t("print.dialog.starting")}
         </p>
-        <progress className="print-progress" max={Math.max(1, progress.total)} value={progress.done + fraction} />
         <p className="print-hint">
           {stopRequested
             ? t("print.dialog.stopping")

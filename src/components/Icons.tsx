@@ -35,6 +35,16 @@ export function UsersIcon(props: IconProps) {
   );
 }
 
+/** Coat hanger: cloakroom cards. */
+export function HangerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M10 5a2 2 0 1 1 3 1.73c-.6.35-1 .98-1 1.67V9" />
+      <path d="M12 9 2.6 16.05A1.5 1.5 0 0 0 3.5 18.75h17a1.5 1.5 0 0 0 .9-2.7Z" />
+    </Icon>
+  );
+}
+
 export function UserIcon(props: IconProps) {
   return (
     <Icon {...props}>

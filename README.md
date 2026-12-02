@@ -18,6 +18,8 @@ The interface follows NoctuList PC Edition: Sunset Mist palette (light, dark, au
 
 The QR code on the back of a badge encodes the person's NoctuList ID — the same one NoctuList scans at the door. Never print an organisation join QR on a badge.
 
+**Cloakroom cards** (Vestiaire, under People) makes the numbered cards handed out against a coat. Type the numbers as a list (`1, 2-5, 7` gives 1, 2, 3, 4, 5, 7), pick a background colour or save colour presets (a preset can own numbers, e.g. `1-100` green: with "Automatic colour by number", on by default, those cards take its colour and the others keep the chosen colour; the list shows which colour each card gets), pick the number's typeface, upload the venue logo (transparent PNG, SVG or WebP; kept on this computer), and drag the number and logo in the preview ("Reset layout" restores the original Badgy model). The number and the logo can each be hidden, face by face. Front only by default; a back can repeat the front, have its own design (by default the logo alone, large) or be a plain colour. Export and printing work as for badges, one card or a whole batch.
+
 Settings hold four pages: **Connection** (organisation, account, sign out), **Printer** (direct printing, test card, alignment, diagnostics), **Appearance** (theme, animated background, language) and **About** (version, updates).
 
 ## Printing on a Badgy200

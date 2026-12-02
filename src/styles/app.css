@@ -1736,3 +1736,392 @@
 .print-steps li + li {
   margin-top: 4px;
 }
+
+/* ── Print run tracker ────────────────────────────────────────────────────── */
+
+/* A run of badges needs room for its stages and cards. */
+.dialog:has(.print-tracker) {
+  width: min(100%, 520px);
+}
+
+.print-tracker {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--container);
+}
+
+/* Stages: dots on a line, the one in progress ringed. */
+.print-stages {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.print-stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The line towards the previous stage. */
+.print-stage + .print-stage::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: calc(50% + 14px);
+  left: calc(-50% + 14px);
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+
+.print-stage.is-done + .print-stage::before {
+  background: var(--primary);
+}
+
+.print-stage-dot {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--card-solid);
+  color: var(--on-primary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.print-stage.is-done .print-stage-dot {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.print-stage.is-current .print-stage-dot {
+  border-color: var(--primary);
+  background: var(--card-solid);
+  box-shadow: 0 0 0 4px var(--focus);
+  animation: print-pulse 1.6s ease-in-out infinite;
+}
+
+.print-stage.is-current .print-stage-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.print-stage.is-stopped .print-stage-dot {
+  border-color: var(--error);
+  background: var(--error);
+  color: var(--card-solid);
+}
+
+.print-stage-label {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--subtle);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-stage.is-done .print-stage-label {
+  color: var(--muted);
+}
+
+.print-stage.is-current .print-stage-label {
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.print-stage.is-stopped .print-stage-label {
+  color: var(--error);
+  font-weight: 800;
+}
+
+/* Counter: badges out, share done and time left. */
+.print-counter {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.print-counter-main,
+.print-counter-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.print-counter-side {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.print-counter-value {
+  color: var(--on);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-counter-total {
+  margin-left: 2px;
+  color: var(--subtle);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.print-counter-label,
+.print-counter-eta {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.print-counter-percent {
+  color: var(--primary);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-tracker.is-finished .print-counter-percent {
+  color: var(--success);
+}
+
+.print-tracker.is-stopped .print-counter-percent {
+  color: var(--error);
+}
+
+/* Bar, with a sheen running across while the printer works. */
+.print-bar {
+  position: relative;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--container-highest);
+  overflow: hidden;
+}
+
+.print-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.3s ease;
+  overflow: hidden;
+}
+
+.print-bar.is-moving .print-bar-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: translateX(-100%);
+  animation: print-sheen 1.4s ease-in-out infinite;
+}
+
+.print-tracker.is-finished .print-bar-fill {
+  background: var(--success);
+}
+
+.print-tracker.is-stopped .print-bar-fill {
+  background: var(--error);
+}
+
+/* Cards: one small card per badge, filling as its sides come out. */
+.print-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 6px;
+  max-height: 172px;
+  margin: 0 -4px;
+  padding: 4px;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
+.print-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.586;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--card-solid);
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+/* What is printed of the card, left to right. */
+.print-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--fill, 0) * 100%);
+  background: var(--primary-container);
+  transition: width 0.3s ease;
+}
+
+.print-card-rank {
+  position: relative;
+  color: var(--subtle);
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-card.is-half {
+  border-color: var(--primary);
+}
+
+.print-card.is-half .print-card-rank {
+  color: var(--on);
+}
+
+.print-card.is-done {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.print-card.is-done::before {
+  background: var(--primary);
+}
+
+.print-card.is-done .print-card-rank {
+  color: var(--on-primary);
+}
+
+.print-card.is-current {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--focus);
+  animation: print-pulse 1.6s ease-in-out infinite;
+}
+
+.print-card.is-current .print-card-rank {
+  color: var(--on);
+}
+
+.print-card.is-failed {
+  border-color: var(--error);
+  background: var(--error-container);
+}
+
+.print-card.is-failed .print-card-rank {
+  color: var(--on-error-container);
+}
+
+/* While preparing: dashed until the card is captured. */
+.print-card.is-waiting {
+  border-style: dashed;
+  background: transparent;
+}
+
+.print-card.is-ready {
+  border-color: var(--secondary);
+  background: var(--secondary-container);
+}
+
+.print-card.is-ready .print-card-rank {
+  color: var(--on-secondary-container);
+}
+
+/* Long runs: dots without numbers. */
+.print-cards.is-compact {
+  grid-template-columns: repeat(auto-fill, minmax(14px, 1fr));
+  gap: 4px;
+}
+
+.print-cards.is-compact .print-card {
+  border-width: 1px;
+  border-radius: 3px;
+}
+
+.print-cards.is-compact .print-card.is-current {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.print-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: -4px 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  list-style: none;
+}
+
+.print-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.print-legend-swatch {
+  width: 16px;
+  height: 10px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--card-solid);
+}
+
+.print-legend-swatch.is-half {
+  border-color: var(--primary);
+  background: linear-gradient(90deg, var(--primary-container) 50%, var(--card-solid) 50%);
+}
+
+.print-legend-swatch.is-done {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+@keyframes print-pulse {
+  50% {
+    box-shadow: 0 0 0 1px var(--focus);
+  }
+}
+
+@keyframes print-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .print-stage.is-current .print-stage-dot,
+  .print-card.is-current {
+    animation: none;
+  }
+
+  .print-bar.is-moving .print-bar-fill::after {
+    display: none;
+  }
+
+  .print-bar-fill,
+  .print-card,
+  .print-card::before,
+  .print-cards {
+    transition: none;
+    scroll-behavior: auto;
+  }
+}
